@@ -57,6 +57,21 @@ def mt(w, v):
     return None
 
 
+def concept_hits(a, qs):
+    n = sum(1 for w in qs if mt(w, set(toks(a.get("canonical_name") or ""))))
+    for al in (a.get("aliases") or []):
+        at = toks(al)
+        if not at:
+            continue
+        digits = [t for t in at if t.isdigit()]
+        if digits:
+            if any(t in qs for t in digits) and any(mt(w, set(at)) for w in qs):
+                n += 1
+        elif any(mt(w, set(at)) for w in qs):
+            n += 1
+    return n
+
+
 def answer(c):
     req = c.get("request") or {}
     evs = c.get("events") or []
@@ -115,18 +130,7 @@ def answer(c):
                 idf = math.log(1 + (n - df.get(m, 0) + 0.5) / (df.get(m, 0) + 0.5))
                 bm += idf * tf[m] * 2.2 / (tf[m] + 1.2 * (0.25 + 0.75 * len(d) / avg))
         a = e.get("attributes") or {}
-        concept = sum(1 for w in qs if mt(w, set(toks(a.get("canonical_name") or ""))))
-        for al in (a.get("aliases") or []):
-            at = toks(al)
-            if not at:
-                continue
-            digits = [t for t in at if t.isdigit()]
-            if digits:
-                if any(t in qs for t in digits) and any(mt(w, set(at)) for w in qs):
-                    concept += 1
-            elif any(mt(w, set(at)) for w in qs):
-                concept += 1
-        scored.append((bm, concept, e.get("id")))
+        scored.append((bm, concept_hits(a, qs), e.get("id")))
     scored.sort(key=lambda x: (-x[0], -x[1]))
     if scored[0][1] > 0 and scored[0][0] >= 1.0:
         return [x[2] for x in scored[:10]]
